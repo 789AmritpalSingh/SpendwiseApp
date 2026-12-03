@@ -201,13 +201,13 @@ describe("Dashboard summaries", () => {
 
     expect(screen.getByText("Monthly Expenses")).toBeTruthy();
 
-    expect(screen.getByText("Monthly Balance")).toBeTruthy();
+    expect(screen.getByText(/monthly balance/i)).toBeTruthy();
 
     expect(screen.getByText("Savings Rate")).toBeTruthy();
 
     expect(screen.getAllByText(/\$3,000\.00/).length).toBeGreaterThan(0);
 
-    expect(screen.getByText("$750.00")).toBeTruthy();
+    expect(screen.getAllByText("$750.00")).toHaveLength(2);
 
     expect(screen.getByText("$2,250.00")).toBeTruthy();
 

@@ -105,12 +105,16 @@ function SummaryCard({ label, value, description, icon: Icon, color }) {
       }}
     >
       <CardContent sx={{ p: 2.75, "&:last-child": { pb: 2.75 } }}>
-        <Stack
-          direction="row"
-          alignItems="center"
-          justifyContent="space-between"
-          sx={{ mb: 2.5 }}
-        >
+<Stack
+  direction="row"
+  sx={{
+    mb: 2.5,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 2,
+  }}
+>
           <Typography
             color="text.secondary"
             fontSize={13}
@@ -123,6 +127,7 @@ function SummaryCard({ label, value, description, icon: Icon, color }) {
             sx={{
               width: 42,
               height: 42,
+              flexShrink: 0,
               borderRadius: "13px",
               display: "grid",
               placeItems: "center",
@@ -418,12 +423,17 @@ export default function Dashboard() {
               }}
             />
 
-            <Stack
-              direction="row"
-              justifyContent="space-between"
-              alignItems="flex-start"
-              sx={{ position: "relative", zIndex: 1 }}
-            >
+<Stack
+  direction="row"
+  sx={{
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    position: "relative",
+    zIndex: 1,
+    gap: 2,
+  }}
+>
               <Box>
                 <Typography
                   sx={{

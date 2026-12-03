@@ -1,12 +1,6 @@
-import MonthYearSelector from "../components/MonthYearSelector";
-import { formatMonthYear } from "../utils/monthYear";
-import { formatTransactionDate } from "../utils/date";
-import { useTheme } from "@mui/material/styles";
+
 import { useEffect, useState } from "react";
-import { Button } from "@mui/material";
-import { Refresh } from "@mui/icons-material";
-import DashboardSkeleton from "../components/DashboardSkeleton";
-import { useApi } from "../hooks/useApi";
+import { useTheme } from "@mui/material/styles";
 import {
   Box,
   Typography,
@@ -22,7 +16,20 @@ import {
   TableContainer,
   Alert,
   Chip,
+  Button,
+  Avatar,
 } from "@mui/material";
+
+import {
+  ArrowDownwardRounded,
+  ArrowUpwardRounded,
+  AccountBalanceWalletRounded,
+  SavingsRounded,
+  TrendingUpRounded,
+  ReceiptLongRounded,
+  RefreshRounded,
+  AutoGraphRounded,
+} from "@mui/icons-material";
 
 import {
   BarChart,
@@ -38,18 +45,24 @@ import {
   Cell,
 } from "recharts";
 
+import MonthYearSelector from "../components/MonthYearSelector";
+import DashboardSkeleton from "../components/DashboardSkeleton";
+import { formatMonthYear } from "../utils/monthYear";
+import { formatTransactionDate } from "../utils/date";
+import { useApi } from "../hooks/useApi";
+
 import { getAnalytics } from "../services/analyticsService";
 import { getTransactions } from "../services/transactionService";
 import { getBudgets } from "../services/budgetService";
 
 const COLORS = [
-  "#2563eb",
-  "#10b981",
-  "#f59e0b",
-  "#8b5cf6",
-  "#ef4444",
-  "#06b6d4",
-  "#ec4899",
+  "#82A8FF",
+  "#34D399",
+  "#FBBF24",
+  "#A78BFA",
+  "#FB7185",
+  "#22D3EE",
+  "#F472B6",
 ];
 
 const money = (cents) =>
@@ -58,18 +71,136 @@ const money = (cents) =>
     currency: "CAD",
   }).format(cents / 100);
 
+const moneyFromDollars = (amount) =>
+  new Intl.NumberFormat("en-CA", {
+    style: "currency",
+    currency: "CAD",
+  }).format(amount);
+
+const cardStyle = {
+  borderRadius: "20px",
+  height: "100%",
+  overflow: "hidden",
+};
+
+function SummaryCard({ label, value, description, icon: Icon, color }) {
+  const theme = useTheme();
+  const dark = theme.palette.mode === "dark";
+
+  return (
+    <Card
+      sx={{
+        ...cardStyle,
+        transition: "transform 180ms ease, box-shadow 180ms ease",
+        "&:hover": {
+          transform: "translateY(-3px)",
+          boxShadow: dark
+            ? "0 14px 32px rgba(0,0,0,0.22)"
+            : "0 14px 32px rgba(25,38,75,0.09)",
+        },
+        "@media (prefers-reduced-motion: reduce)": {
+          transition: "none",
+          "&:hover": { transform: "none" },
+        },
+      }}
+    >
+      <CardContent sx={{ p: 2.75, "&:last-child": { pb: 2.75 } }}>
+        <Stack
+          direction="row"
+          alignItems="center"
+          justifyContent="space-between"
+          sx={{ mb: 2.5 }}
+        >
+          <Typography
+            color="text.secondary"
+            fontSize={13}
+            fontWeight={600}
+          >
+            {label}
+          </Typography>
+
+          <Box
+            sx={{
+              width: 42,
+              height: 42,
+              borderRadius: "13px",
+              display: "grid",
+              placeItems: "center",
+              bgcolor: `${color}18`,
+              color,
+            }}
+          >
+            <Icon fontSize="small" />
+          </Box>
+        </Stack>
+
+        <Typography
+          sx={{
+            fontSize: { xs: 24, md: 27 },
+            fontWeight: 800,
+            letterSpacing: "-0.8px",
+            color: "text.primary",
+          }}
+        >
+          {value}
+        </Typography>
+
+        <Typography
+          fontSize={12}
+          color="text.secondary"
+          sx={{ mt: 1 }}
+        >
+          {description}
+        </Typography>
+      </CardContent>
+    </Card>
+  );
+}
+
+function SectionHeading({ title, subtitle, icon: Icon }) {
+  return (
+    <Stack direction="row" alignItems="center" spacing={1.5}>
+      <Box
+        sx={{
+          width: 40,
+          height: 40,
+          borderRadius: "12px",
+          bgcolor: "action.hover",
+          color: "primary.main",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <Icon fontSize="small" />
+      </Box>
+
+      <Box>
+        <Typography
+          variant="h6"
+          sx={{ fontSize: 17, fontWeight: 750 }}
+        >
+          {title}
+        </Typography>
+
+        {subtitle && (
+          <Typography color="text.secondary" fontSize={12}>
+            {subtitle}
+          </Typography>
+        )}
+      </Box>
+    </Stack>
+  );
+}
+
 export default function Dashboard() {
-  const [retryCount, setRetryCount] = useState(0);
   const apiRequest = useApi();
   const theme = useTheme();
 
-  const chartTextColor = theme.palette.text.secondary;
-  const chartGridColor = theme.palette.divider;
-  const chartBackground = theme.palette.background.paper;
-
   const [month, setMonth] = useState(
-    new Date().toLocaleDateString("en-CA").slice(0, 7),
+    new Date().toLocaleDateString("en-CA").slice(0, 7)
   );
+
+  const [retryCount, setRetryCount] = useState(0);
 
   const [analytics, setAnalytics] = useState({
     income_cents: 0,
@@ -79,16 +210,24 @@ export default function Dashboard() {
     monthly_trend: [],
     category_breakdown: [],
   });
+
   const [transactions, setTransactions] = useState([]);
   const [budgets, setBudgets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const dark = theme.palette.mode === "dark";
+  const chartTextColor = theme.palette.text.secondary;
+  const chartGridColor = theme.palette.divider;
+  const chartBackground = theme.palette.background.paper;
 
   useEffect(() => {
     let active = true;
 
     async function loadData() {
       setLoading(true);
+      setError("");
+
       setAnalytics({
         income_cents: 0,
         expenses_cents: 0,
@@ -100,14 +239,14 @@ export default function Dashboard() {
 
       setTransactions([]);
       setBudgets([]);
-      setError("");
 
       try {
-        const [analyticsData, transactionData, budgetData] = await Promise.all([
-          getAnalytics(apiRequest, month),
-          getTransactions(apiRequest),
-          getBudgets(apiRequest, month),
-        ]);
+        const [analyticsData, transactionData, budgetData] =
+          await Promise.all([
+            getAnalytics(apiRequest, month),
+            getTransactions(apiRequest),
+            getBudgets(apiRequest, month),
+          ]);
 
         if (active) {
           setAnalytics(analyticsData);
@@ -119,7 +258,9 @@ export default function Dashboard() {
           setError(err.message);
         }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
@@ -130,58 +271,72 @@ export default function Dashboard() {
     };
   }, [month, retryCount, apiRequest]);
 
-  const summaryCards = [
-    {
-      label: "Monthly Income",
-      value: money(analytics.income_cents),
-      color: "success.main",
-    },
-    {
-      label: "Monthly Expenses",
-      value: money(analytics.expenses_cents),
-      color: "error.main",
-    },
-    {
-      label: "Monthly Balance",
-      value: money(analytics.balance_cents),
-      color: "primary.main",
-    },
-    {
-      label: "Savings Rate",
-      value: `${analytics.savings_rate}%`,
-      color: "secondary.main",
-    },
-  ];
-
   const trendData = analytics.monthly_trend.map((item) => ({
-    month: new Date(`${item.month}-01T12:00:00`).toLocaleDateString("en-CA", {
-      month: "short",
-      year: "numeric",
-    }),
+    month: new Date(`${item.month}-01T12:00:00`).toLocaleDateString(
+      "en-CA",
+      {
+        month: "short",
+        year: "numeric",
+      }
+    ),
     Income: item.income_cents / 100,
     Expenses: item.expenses_cents / 100,
   }));
 
-  const categoryData = analytics.category_breakdown.map((item) => ({
-    name: item.category,
-    value: item.amount_cents / 100,
-  }));
+  const categoryData = analytics.category_breakdown.map(
+    (item) => ({
+      name: item.category,
+      value: item.amount_cents / 100,
+    })
+  );
 
   const recentTransactions = transactions
-    .filter((t) => t.date.startsWith(month))
+    .filter((transaction) => transaction.date.startsWith(month))
     .slice(0, 5);
 
   const budgetWarnings = budgets.filter(
-    (budget) => budget.status !== "on_track",
+    (budget) => budget.status !== "on_track"
   );
+
+  const summaryCards = [
+    {
+      label: "Monthly Income",
+      value: money(analytics.income_cents),
+      description: "Money received this month",
+      icon: ArrowDownwardRounded,
+      color: "#34D399",
+    },
+    {
+      label: "Monthly Expenses",
+      value: money(analytics.expenses_cents),
+      description: "Money spent this month",
+      icon: ArrowUpwardRounded,
+      color: "#FB7185",
+    },
+    {
+      label: "Savings Rate",
+      value: `${analytics.savings_rate}%`,
+      description: "Percentage of income saved",
+      icon: SavingsRounded,
+      color: "#A78BFA",
+    },
+  ];
+
+  const chartTooltipStyle = {
+    backgroundColor: chartBackground,
+    border: `1px solid ${chartGridColor}`,
+    borderRadius: 12,
+    color: theme.palette.text.primary,
+  };
 
   return (
     <Box>
+      {/* Page heading */}
       <Stack
         direction={{ xs: "column", sm: "row" }}
         spacing={2}
         sx={{
-          mb: 3,
+          mb: 3.5,
           justifyContent: "space-between",
           alignItems: {
             xs: "stretch",
@@ -192,30 +347,35 @@ export default function Dashboard() {
         <Box>
           <Typography
             variant="h4"
-            fontWeight={700}
             sx={{
-              fontSize: { xs: "1.5rem", md: "2rem" },
+              fontWeight: 800,
+              fontSize: { xs: 25, md: 32 },
+              letterSpacing: "-1px",
             }}
           >
             Financial Dashboard
           </Typography>
 
-          <Typography color="text.secondary">
-            Track your income, expenses and savings
+          <Typography
+            color="text.secondary"
+            sx={{ mt: 0.75, fontSize: 14 }}
+          >
+            A clearer picture of your money, all in one place.
           </Typography>
         </Box>
 
         <MonthYearSelector value={month} onChange={setMonth} />
       </Stack>
+
       {error && (
         <Alert
           severity="error"
-          sx={{ mb: 2 }}
+          sx={{ mb: 3 }}
           action={
             <Button
               color="inherit"
               size="small"
-              startIcon={<Refresh />}
+              startIcon={<RefreshRounded />}
               onClick={() => setRetryCount((count) => count + 1)}
             >
               Retry
@@ -229,155 +389,206 @@ export default function Dashboard() {
       {loading && <DashboardSkeleton />}
 
       {!loading && !error && (
-        <Grid container spacing={3}>
-          {summaryCards.map((card) => (
-            <Grid key={card.label} size={{ xs: 12, sm: 6, lg: 3 }}>
-              <Card sx={{ height: "100%" }}>
-                <CardContent>
-                  <Typography color="text.secondary">{card.label}</Typography>
+        <Stack spacing={3}>
+          {/* Balance hero */}
+          <Box
+            sx={{
+              position: "relative",
+              overflow: "hidden",
+              borderRadius: "24px",
+              p: { xs: 3, md: 4 },
+              color: "#fff",
+              background:
+                "linear-gradient(115deg, #213E91 0%, #4454AE 52%, #7251B3 100%)",
+              boxShadow: dark
+                ? "0 16px 40px rgba(29,50,130,0.2)"
+                : "0 16px 40px rgba(50,70,170,0.15)",
+            }}
+          >
+            <Box
+              sx={{
+                position: "absolute",
+                width: 260,
+                height: 260,
+                borderRadius: "50%",
+                border: "55px solid rgba(255,255,255,0.05)",
+                right: -75,
+                top: -95,
+                pointerEvents: "none",
+              }}
+            />
 
-                  <Typography
-                    variant="h5"
-                    fontWeight={700}
-                    sx={{ color: card.color, mt: 1 }}
-                  >
-                    {card.value}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-
-          {budgetWarnings.length > 0 && (
-            <Grid size={{ xs: 12 }}>
-              <Alert severity="warning">
-                {budgetWarnings.length} budget category(s) have reached at least
-                80% of their monthly limit:{" "}
-                {budgetWarnings.map((b) => b.category).join(", ")}.
-              </Alert>
-            </Grid>
-          )}
-
-          <Grid size={{ xs: 12, md: 7 }}>
-            <Card>
-              <CardContent>
-                <Typography variant="h6" gutterBottom>
-                  Income vs Expenses — Last 6 Months
+            <Stack
+              direction="row"
+              justifyContent="space-between"
+              alignItems="flex-start"
+              sx={{ position: "relative", zIndex: 1 }}
+            >
+              <Box>
+                <Typography
+                  sx={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    letterSpacing: "1.8px",
+                    color: "rgba(255,255,255,0.8)",
+                  }}
+                >
+                  MONTHLY BALANCE
                 </Typography>
 
-                <Box sx={{ height: 320 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={trendData}>
-                      <CartesianGrid
-                        stroke={chartGridColor}
-                        strokeDasharray="3 3"
-                        vertical={false}
-                      />
+                <Typography
+                  sx={{
+                    fontSize: { xs: 36, sm: 44, md: 52 },
+                    fontWeight: 800,
+                    letterSpacing: "-1.8px",
+                    mt: 1,
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  {money(analytics.balance_cents)}
+                </Typography>
 
-                      <XAxis
-                        dataKey="month"
-                        tick={{ fill: chartTextColor, fontSize: 12 }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
+                <Typography
+                  sx={{
+                    fontSize: 13,
+                    color: "rgba(255,255,255,0.78)",
+                    mt: 1,
+                  }}
+                >
+                  Income minus expenses · {formatMonthYear(month)}
+                </Typography>
+              </Box>
 
-                      <YAxis
-                        tick={{ fill: chartTextColor, fontSize: 12 }}
-                        axisLine={false}
-                        tickLine={false}
-                        tickFormatter={(value) =>
-                          `$${Number(value).toLocaleString("en-CA")}`
-                        }
-                      />
+              <Box
+                sx={{
+                  width: 48,
+                  height: 48,
+                  display: "grid",
+                  placeItems: "center",
+                  borderRadius: "15px",
+                  bgcolor: "rgba(255,255,255,0.14)",
+                  flexShrink: 0,
+                }}
+              >
+                <AccountBalanceWalletRounded />
+              </Box>
+            </Stack>
 
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: chartBackground,
-                          border: `1px solid ${chartGridColor}`,
-                          borderRadius: 10,
-                          color: theme.palette.text.primary,
-                        }}
-                        labelStyle={{
-                          color: theme.palette.text.primary,
-                        }}
-                        itemStyle={{
-                          color: theme.palette.text.primary,
-                        }}
-                        formatter={(value) =>
-                          new Intl.NumberFormat("en-CA", {
-                            style: "currency",
-                            currency: "CAD",
-                          }).format(value)
-                        }
-                      />
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              spacing={{ xs: 1, sm: 3 }}
+              sx={{
+                mt: 4,
+                pt: 2.5,
+                borderTop: "1px solid rgba(255,255,255,0.18)",
+                position: "relative",
+                zIndex: 1,
+              }}
+            >
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <ArrowDownwardRounded
+                  sx={{ fontSize: 17, color: "#A7F3D0" }}
+                />
+                <Typography fontSize={13}>
+                  Income: <strong>{money(analytics.income_cents)}</strong>
+                </Typography>
+              </Stack>
 
-                      <Legend wrapperStyle={{ color: chartTextColor }} />
+              <Stack direction="row" alignItems="center" spacing={1}>
+                <ArrowUpwardRounded
+                  sx={{ fontSize: 17, color: "#FECDD3" }}
+                />
+                <Typography fontSize={13}>
+                  Expenses: <strong>{money(analytics.expenses_cents)}</strong>
+                </Typography>
+              </Stack>
+            </Stack>
+          </Box>
 
-                      <Bar
-                        dataKey="Income"
-                        fill="#16a34a"
-                        radius={[5, 5, 0, 0]}
-                      />
-
-                      <Bar
-                        dataKey="Expenses"
-                        fill="#ef4444"
-                        radius={[5, 5, 0, 0]}
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
-                </Box>
-              </CardContent>
-            </Card>
+          {/* Summary cards */}
+          <Grid container spacing={2.5}>
+            {summaryCards.map((card) => (
+              <Grid
+                key={card.label}
+                size={{ xs: 12, sm: 6, md: 4 }}
+              >
+                <SummaryCard {...card} />
+              </Grid>
+            ))}
           </Grid>
 
-          <Grid size={{ xs: 12, md: 5 }}>
-            <Card>
-              <CardContent>
-                <Typography variant="h6" gutterBottom>
-                  Spending by Category
-                </Typography>
+          {/* Budget warnings */}
+          {budgetWarnings.length > 0 && (
+            <Alert severity="warning" sx={{ borderRadius: 3 }}>
+              {budgetWarnings.length} budget category(s) have reached
+              at least 80% of their monthly limit:{" "}
+              {budgetWarnings
+                .map((budget) => budget.category)
+                .join(", ")}
+              .
+            </Alert>
+          )}
 
-                {categoryData.length === 0 ? (
-                  <Box
-                    sx={{
-                      height: 320,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Typography color="text.secondary">
-                      No expenses for this month
-                    </Typography>
-                  </Box>
-                ) : (
-                  <Box sx={{ height: 320 }}>
+          {/* Analytics charts */}
+          <Grid container spacing={2.5}>
+            <Grid size={{ xs: 12, lg: 7 }}>
+              <Card sx={cardStyle}>
+                <CardContent
+                  sx={{ p: 3, "&:last-child": { pb: 3 } }}
+                >
+                  <SectionHeading
+                    title="Income vs Expenses"
+                    subtitle="Financial activity over the last 6 months"
+                    icon={AutoGraphRounded}
+                  />
+
+                  <Box sx={{ height: 330, mt: 3 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={categoryData}
-                          dataKey="value"
-                          nameKey="name"
-                          cx="50%"
-                          cy="45%"
-                          outerRadius={85}
-                        >
-                          {categoryData.map((entry, i) => (
-                            <Cell
-                              key={entry.name}
-                              fill={COLORS[i % COLORS.length]}
-                            />
-                          ))}
-                        </Pie>
+                      <BarChart
+                        data={trendData}
+                        margin={{
+                          top: 10,
+                          right: 8,
+                          left: 0,
+                          bottom: 0,
+                        }}
+                        barGap={5}
+                      >
+                        <CartesianGrid
+                          stroke={chartGridColor}
+                          strokeDasharray="4 5"
+                          vertical={false}
+                        />
+
+                        <XAxis
+                          dataKey="month"
+                          tick={{
+                            fill: chartTextColor,
+                            fontSize: 11,
+                          }}
+                          axisLine={false}
+                          tickLine={false}
+                          tickMargin={12}
+                        />
+
+                        <YAxis
+                          tick={{
+                            fill: chartTextColor,
+                            fontSize: 11,
+                          }}
+                          axisLine={false}
+                          tickLine={false}
+                          width={65}
+                          tickFormatter={(value) =>
+                            `$${Number(value).toLocaleString("en-CA")}`
+                          }
+                        />
 
                         <Tooltip
-                          contentStyle={{
-                            backgroundColor: chartBackground,
-                            border: `1px solid ${chartGridColor}`,
-                            borderRadius: 10,
-                            color: theme.palette.text.primary,
+                          cursor={{
+                            fill: theme.palette.action.hover,
                           }}
+                          contentStyle={chartTooltipStyle}
                           labelStyle={{
                             color: theme.palette.text.primary,
                           }}
@@ -385,82 +596,309 @@ export default function Dashboard() {
                             color: theme.palette.text.primary,
                           }}
                           formatter={(value) =>
-                            new Intl.NumberFormat("en-CA", {
-                              style: "currency",
-                              currency: "CAD",
-                            }).format(value)
+                            moneyFromDollars(value)
                           }
                         />
 
                         <Legend
+                          verticalAlign="bottom"
                           wrapperStyle={{
+                            paddingTop: 16,
                             color: chartTextColor,
                           }}
                         />
-                      </PieChart>
+
+                        <Bar
+                          dataKey="Income"
+                          fill="#34D399"
+                          radius={[7, 7, 0, 0]}
+                          maxBarSize={38}
+                        />
+
+                        <Bar
+                          dataKey="Expenses"
+                          fill="#FB7185"
+                          radius={[7, 7, 0, 0]}
+                          maxBarSize={38}
+                        />
+                      </BarChart>
                     </ResponsiveContainer>
                   </Box>
-                )}
-              </CardContent>
-            </Card>
+                </CardContent>
+              </Card>
+            </Grid>
+
+            <Grid size={{ xs: 12, lg: 5 }}>
+              <Card sx={cardStyle}>
+                <CardContent
+                  sx={{ p: 3, "&:last-child": { pb: 3 } }}
+                >
+                  <SectionHeading
+                    title="Spending by Category"
+                    subtitle="Where your money goes"
+                    icon={TrendingUpRounded}
+                  />
+
+                  {categoryData.length === 0 ? (
+                    <Box
+                      sx={{
+                        height: 330,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexDirection: "column",
+                        gap: 2,
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: 70,
+                          height: 70,
+                          borderRadius: "20px",
+                          bgcolor: "action.hover",
+                          display: "grid",
+                          placeItems: "center",
+                        }}
+                      >
+                        <ReceiptLongRounded
+                          sx={{
+                            fontSize: 30,
+                            color: "text.secondary",
+                          }}
+                        />
+                      </Box>
+
+                      <Typography
+                        color="text.primary"
+                        fontWeight={700}
+                      >
+                        No expenses for this month
+                      </Typography>
+
+                      <Typography
+                        color="text.secondary"
+                        fontSize={13}
+                        textAlign="center"
+                      >
+                        Your spending breakdown will appear here.
+                      </Typography>
+                    </Box>
+                  ) : (
+                    <Box sx={{ height: 330, mt: 3 }}>
+                      <ResponsiveContainer
+                        width="100%"
+                        height="100%"
+                      >
+                        <PieChart>
+                          <Pie
+                            data={categoryData}
+                            dataKey="value"
+                            nameKey="name"
+                            cx="50%"
+                            cy="43%"
+                            innerRadius={62}
+                            outerRadius={97}
+                            paddingAngle={3}
+                            stroke="none"
+                          >
+                            {categoryData.map((entry, index) => (
+                              <Cell
+                                key={entry.name}
+                                fill={
+                                  COLORS[index % COLORS.length]
+                                }
+                              />
+                            ))}
+                          </Pie>
+
+                          <Tooltip
+                            contentStyle={chartTooltipStyle}
+                            labelStyle={{
+                              color: theme.palette.text.primary,
+                            }}
+                            itemStyle={{
+                              color: theme.palette.text.primary,
+                            }}
+                            formatter={(value) =>
+                              moneyFromDollars(value)
+                            }
+                          />
+
+                          <Legend
+                            verticalAlign="bottom"
+                            wrapperStyle={{
+                              fontSize: 12,
+                              color: chartTextColor,
+                            }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </Box>
+                  )}
+                </CardContent>
+              </Card>
+            </Grid>
           </Grid>
 
-          <Grid size={{ xs: 12 }}>
-            <Card>
-              <CardContent>
-                <Typography variant="h6" sx={{ mb: 2 }}>
-                  Recent Transactions — {formatMonthYear(month)}
-                </Typography>
+          {/* Recent transactions */}
+          <Card sx={cardStyle}>
+            <CardContent
+              sx={{ p: 3, "&:last-child": { pb: 3 } }}
+            >
+              <SectionHeading
+                title={`Recent Transactions — ${formatMonthYear(month)}`}
+                subtitle="Your latest financial activity"
+                icon={ReceiptLongRounded}
+              />
 
-                <TableContainer sx={{ overflowX: "auto" }}>
-                  <Table>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Date</TableCell>
-                        <TableCell>Description</TableCell>
-                        <TableCell>Category</TableCell>
-                        <TableCell>Type</TableCell>
-                        <TableCell align="right">Amount</TableCell>
-                      </TableRow>
-                    </TableHead>
+              <TableContainer sx={{ mt: 3 }}>
+                <Table>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Date</TableCell>
+                      <TableCell>Description</TableCell>
+                      <TableCell>Category</TableCell>
+                      <TableCell>Type</TableCell>
+                      <TableCell align="right">Amount</TableCell>
+                    </TableRow>
+                  </TableHead>
 
-                    <TableBody>
-                      {recentTransactions.map((t) => (
-                        <TableRow key={t.id} hover>
-                          <TableCell>{formatTransactionDate(t.date)}</TableCell>
-                          <TableCell>{t.description}</TableCell>
-                          <TableCell>{t.category}</TableCell>
+                  <TableBody>
+                    {recentTransactions.map((transaction) => {
+                      const isIncome =
+                        transaction.type === "income";
+
+                      return (
+                        <TableRow
+                          key={transaction.id}
+                          hover
+                          sx={{
+                            "& td": {
+                              py: 2,
+                            },
+                          }}
+                        >
+                          <TableCell
+                            sx={{
+                              whiteSpace: "nowrap",
+                              color: "text.secondary",
+                            }}
+                          >
+                            {formatTransactionDate(
+                              transaction.date
+                            )}
+                          </TableCell>
+
+                          <TableCell>
+                            <Stack
+                              direction="row"
+                              alignItems="center"
+                              spacing={1.5}
+                            >
+                              <Avatar
+                                variant="rounded"
+                                sx={{
+                                  width: 36,
+                                  height: 36,
+                                  bgcolor: isIncome
+                                    ? "rgba(52,211,153,0.12)"
+                                    : "rgba(251,113,133,0.12)",
+                                  color: isIncome
+                                    ? "#34D399"
+                                    : "#FB7185",
+                                }}
+                              >
+                                {isIncome ? (
+                                  <ArrowDownwardRounded
+                                    fontSize="small"
+                                  />
+                                ) : (
+                                  <ArrowUpwardRounded
+                                    fontSize="small"
+                                  />
+                                )}
+                              </Avatar>
+
+                              <Typography
+                                fontWeight={650}
+                                fontSize={13}
+                              >
+                                {transaction.description}
+                              </Typography>
+                            </Stack>
+                          </TableCell>
+
                           <TableCell>
                             <Chip
                               size="small"
-                              label={t.type}
-                              color={t.type === "income" ? "success" : "error"}
+                              variant="outlined"
+                              label={transaction.category}
+                              sx={{ borderRadius: "8px" }}
                             />
                           </TableCell>
-                          <TableCell align="right">
-                            {t.type === "income" ? "+" : "-"}
-                            {new Intl.NumberFormat("en-CA", {
-                              style: "currency",
-                              currency: "CAD",
-                            }).format(t.amount)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
 
-                      {recentTransactions.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={5} align="center">
-                            No transactions for this month
+                          <TableCell>
+                            <Chip
+                              size="small"
+                              label={transaction.type}
+                              color={
+                                isIncome ? "success" : "error"
+                              }
+                              variant="outlined"
+                              sx={{
+                                textTransform: "capitalize",
+                                borderRadius: "8px",
+                              }}
+                            />
+                          </TableCell>
+
+                          <TableCell
+                            align="right"
+                            sx={{
+                              fontWeight: 750,
+                              color: isIncome
+                                ? "success.main"
+                                : "error.main",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {isIncome ? "+" : "-"}
+                            {moneyFromDollars(transaction.amount)}
                           </TableCell>
                         </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </CardContent>
-            </Card>
-          </Grid>
-        </Grid>
+                      );
+                    })}
+
+                    {recentTransactions.length === 0 && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={5}
+                          align="center"
+                          sx={{ py: 6 }}
+                        >
+                          <ReceiptLongRounded
+                            sx={{
+                              fontSize: 35,
+                              color: "text.disabled",
+                              mb: 1,
+                            }}
+                          />
+
+                          <Typography
+                            color="text.secondary"
+                            fontSize={13}
+                          >
+                            No transactions for this month
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </CardContent>
+          </Card>
+        </Stack>
       )}
     </Box>
   );

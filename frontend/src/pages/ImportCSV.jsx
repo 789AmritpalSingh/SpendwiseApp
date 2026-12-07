@@ -7,7 +7,13 @@ import {
   Box,
   Button,
   Card,
+  CardContent,
   Chip,
+  Divider,
+  LinearProgress,
+  Avatar,
+  Grid,
+  CircularProgress,
   MenuItem,
   Stack,
   Table,
@@ -19,7 +25,17 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { UploadFile } from "@mui/icons-material";
+import {
+  UploadFileRounded,
+  CloudUploadRounded,
+  DescriptionRounded,
+  TuneRounded,
+  FactCheckRounded,
+  CheckCircleRounded,
+  ArrowDownwardRounded,
+  ArrowUpwardRounded,
+  InfoOutlined,
+} from "@mui/icons-material";
 import { categorizeTransaction } from "../utils/categorize";
 import { importTransactions } from "../services/transactionService";
 
@@ -196,11 +212,14 @@ export default function ImportCSV() {
     setResult(null);
   }
 
-  function handleFile(event) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (importing) return;
+  function handleSelectedFile(file) {
+    if (!file || importing) return;
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      resetPreview();
+      setFileName(file.name);
+      setError("Please select a CSV file.");
+      return;
+    }
     resetPreview();
     setFileName(file.name);
 
@@ -244,6 +263,17 @@ export default function ImportCSV() {
       },
       error: (parseError) => setError(parseError.message),
     });
+  }
+
+  function handleFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    handleSelectedFile(file);
+  }
+
+  function handleDrop(event) {
+    event.preventDefault();
+    if (!importing) handleSelectedFile(event.dataTransfer.files?.[0]);
   }
 
   const activeFields = activeMappingFields(amountMode);
@@ -340,126 +370,399 @@ export default function ImportCSV() {
     setCategoryEdits({});
   };
 
+  const previewIncome = preview.transactions
+    .filter((transaction) => transaction.type === "income")
+    .reduce((total, transaction) => total + transaction.amount, 0);
+  const previewExpenses = preview.transactions
+    .filter((transaction) => transaction.type === "expense")
+    .reduce((total, transaction) => total + transaction.amount, 0);
+
+  const steps = [
+    { label: "Upload", icon: CloudUploadRounded },
+    { label: "Map columns", icon: TuneRounded },
+    { label: "Review & import", icon: FactCheckRounded },
+  ];
+  const currentStep = rows.length > 0 ? 2 : result ? 3 : 1;
+
   return (
     <Box>
-      <Typography variant="h4" fontWeight={700}>Import Transactions</Typography>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Upload one bank CSV, match its columns, review transactions, then import.
-      </Typography>
-
-      <Card sx={{ p: 3, mb: 3 }}>
-        <Stack spacing={2} alignItems="flex-start">
-          <UploadFile color="primary" sx={{ fontSize: 42 }} />
-          <Typography variant="h6">Upload a bank CSV</Typography>
-          <Button variant="contained" component="label" disabled={importing}>
-            Choose CSV
-            <input hidden type="file" accept=".csv,text/csv" onChange={handleFile} />
-          </Button>
-          {fileName && <Typography>Selected: {fileName}</Typography>}
-          <Typography color="text.secondary" variant="body2">
-            One CSV at a time • up to 500 transactions • max 2 MB • no PDF statements
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={2}
+        sx={{
+          mb: 3.5,
+          justifyContent: "space-between",
+          alignItems: { xs: "stretch", sm: "center" },
+        }}
+      >
+        <Box>
+          <Typography variant="h4" sx={{
+            fontSize: { xs: 25, md: 32 },
+            fontWeight: 800,
+            letterSpacing: "-1px",
+          }}>
+            Import Transactions
           </Typography>
-        </Stack>
+          <Typography color="text.secondary" sx={{ mt: 0.75, fontSize: 14 }}>
+            Bring your bank statement into SpendWise in three simple steps.
+          </Typography>
+        </Box>
+        <Chip
+          icon={<DescriptionRounded />}
+          label="CSV import"
+          color="primary"
+          variant="outlined"
+          sx={{ alignSelf: { xs: "flex-start", sm: "center" }, borderRadius: "10px" }}
+        />
+      </Stack>
+
+      <Card sx={{ mb: 3, borderRadius: "20px" }}>
+        <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
+          <Grid container spacing={2}>
+            {steps.map((step, index) => {
+              const StepIcon = step.icon;
+              const done = result ? true : index + 1 < currentStep;
+              const active = !result && index + 1 === currentStep;
+              return (
+                <Grid key={step.label} size={{ xs: 12, sm: 4 }}>
+                  <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                    <Avatar variant="rounded" sx={{
+                      width: 42, height: 42, borderRadius: "12px",
+                      bgcolor: done ? "success.main" : active ? "primary.main" : "action.hover",
+                      color: done || active ? "primary.contrastText" : "text.secondary",
+                    }}>
+                      {done ? <CheckCircleRounded fontSize="small" /> : <StepIcon fontSize="small" />}
+                    </Avatar>
+                    <Box>
+                      <Typography fontSize={12} color="text.secondary">
+                        Step {index + 1}
+                      </Typography>
+                      <Typography fontWeight={700} fontSize={14}>
+                        {step.label}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                </Grid>
+              );
+            })}
+          </Grid>
+        </CardContent>
       </Card>
 
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      <Card sx={{ mb: 3, borderRadius: "20px" }}>
+        <CardContent sx={{ p: { xs: 2, md: 3 }, "&:last-child": { pb: 3 } }}>
+          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mb: 2.5 }}>
+            <Avatar variant="rounded" sx={{
+              bgcolor: "rgba(130,168,255,0.13)", color: "primary.main",
+              borderRadius: "13px", width: 44, height: 44,
+            }}>
+              <UploadFileRounded />
+            </Avatar>
+            <Box>
+              <Typography fontWeight={750} fontSize={17}>Upload your bank CSV</Typography>
+              <Typography color="text.secondary" fontSize={12}>
+                One statement at a time. You can review every row before importing.
+              </Typography>
+            </Box>
+          </Stack>
+
+          <Box
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={handleDrop}
+            sx={{
+              border: "2px dashed",
+              borderColor: "divider",
+              borderRadius: "18px",
+              bgcolor: "action.hover",
+              px: 2.5, py: { xs: 4, md: 5 },
+              textAlign: "center",
+              transition: "border-color 150ms ease",
+              "&:hover": { borderColor: "primary.main" },
+            }}
+          >
+            <CloudUploadRounded sx={{ fontSize: 46, color: "primary.main", mb: 1 }} />
+            <Typography fontWeight={750} fontSize={17}>
+              Drag and drop your CSV here
+            </Typography>
+            <Typography color="text.secondary" sx={{ mt: 0.75, mb: 2.5, fontSize: 13 }}>
+              Or browse your computer to select a bank statement.
+            </Typography>
+            <Button variant="contained" component="label" disabled={importing}
+              startIcon={<UploadFileRounded />}
+              sx={{ borderRadius: "12px", fontWeight: 700, px: 3 }}>
+              Choose CSV
+              <input hidden type="file" accept=".csv,text/csv" onChange={handleFile} />
+            </Button>
+            <Typography color="text.secondary" fontSize={12} sx={{ mt: 2 }}>
+              CSV only • Maximum 2 MB • Up to 500 transactions
+            </Typography>
+          </Box>
+
+          {fileName && (
+            <Box sx={{ mt: 2, p: 2, border: "1px solid", borderColor: "divider",
+              borderRadius: "14px", display: "flex", alignItems: "center", gap: 1.5 }}>
+              <DescriptionRounded color="primary" />
+              <Box sx={{ minWidth: 0 }}>
+                <Typography fontSize={13} fontWeight={700} sx={{ overflowWrap: "anywhere" }}>
+                  {fileName}
+                </Typography>
+                <Typography fontSize={12} color="text.secondary">
+                  {rows.length > 0 ? `${rows.length} rows detected` : "Selected file"}
+                </Typography>
+              </Box>
+            </Box>
+          )}
+        </CardContent>
+      </Card>
+
+      {error && <Alert severity="error" sx={{ mb: 3, borderRadius: 3 }}>{error}</Alert>}
+
       {result && (
-        <Alert severity="success" sx={{ mb: 2 }}>
-          Import complete: {result.inserted} inserted, {result.skipped} skipped as duplicates.
+        <Alert severity="success" icon={<CheckCircleRounded />} sx={{ mb: 3, borderRadius: 3 }}>
+          <Typography fontWeight={750}>Import complete!</Typography>
+          {result.inserted} inserted, {result.skipped} skipped as duplicates.
         </Alert>
       )}
 
       {rows.length > 0 && (
         <>
-          <Card sx={{ p: 3, mb: 3 }}>
-            <Typography variant="h6" sx={{ mb: 2 }}>Match bank CSV columns</Typography>
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, 1fr)" }, gap: 2 }}>
-              <ColumnPicker label="Date column" value={mapping.date} headers={headers} usedBy={usedColumns} onChange={(v) => updateMapping("date", v)} optional />
-              <ColumnPicker label="Description column" value={mapping.description} headers={headers} usedBy={usedColumns} onChange={(v) => updateMapping("description", v)} optional />
-              <TextField select label="Amount layout" size="small" fullWidth value={amountMode}
-                onChange={(e) => { setAmountMode(e.target.value); setCategoryEdits({}); }}>
-                <MenuItem value="single">One Amount column</MenuItem>
-                <MenuItem value="separate">Separate Debit / Credit columns</MenuItem>
-              </TextField>
-              <TextField select label="Date format (only for non-YYYY-MM-DD dates)" size="small" fullWidth value={dateOrder}
-                onChange={(e) => { setDateOrder(e.target.value); setCategoryEdits({}); }}>
-                <MenuItem value="MDY">Month / Day / Year</MenuItem>
-                <MenuItem value="DMY">Day / Month / Year</MenuItem>
-              </TextField>
-              {amountMode === "single" ? (
-                <>
-                  <ColumnPicker label="Amount column" value={mapping.amount} headers={headers} usedBy={usedColumns} onChange={(v) => updateMapping("amount", v)} optional />
-                  <ColumnPicker label="Type column (optional)" value={mapping.type} headers={headers} usedBy={usedColumns} onChange={(v) => updateMapping("type", v)} optional />
-                  <TextField select label="Positive amounts without a recognized type mean" size="small" fullWidth
-                    value={positiveMeans} onChange={(e) => { setPositiveMeans(e.target.value); setCategoryEdits({}); }}>
-                    <MenuItem value="expense">Expense (card purchases)</MenuItem>
-                    <MenuItem value="income">Income (deposits)</MenuItem>
+          <Card sx={{ mb: 3, borderRadius: "20px" }}>
+            <CardContent sx={{ p: { xs: 2, md: 3 }, "&:last-child": { pb: 3 } }}>
+              <Stack direction="row" spacing={1.5} sx={{ mb: 2.5, alignItems: "center" }}>
+                <Avatar variant="rounded" sx={{
+                  bgcolor: "rgba(167,139,250,0.14)",
+                  color: "secondary.main", borderRadius: "13px",
+                  width: 44, height: 44,
+                }}>
+                  <TuneRounded />
+                </Avatar>
+                <Box>
+                  <Typography fontWeight={750} fontSize={17}>Match bank CSV columns</Typography>
+                  <Typography color="text.secondary" fontSize={12}>
+                    Confirm how your bank records dates, amounts, and transaction types.
+                  </Typography>
+                </Box>
+              </Stack>
+
+              <Grid container spacing={2}>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <ColumnPicker label="Date column" value={mapping.date} headers={headers}
+                    usedBy={usedColumns} onChange={(value) => updateMapping("date", value)} optional />
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <ColumnPicker label="Description column" value={mapping.description} headers={headers}
+                    usedBy={usedColumns} onChange={(value) => updateMapping("description", value)} optional />
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField select label="Amount layout" size="small" fullWidth value={amountMode}
+                    onChange={(event) => { setAmountMode(event.target.value); setCategoryEdits({}); }}>
+                    <MenuItem value="single">One Amount column</MenuItem>
+                    <MenuItem value="separate">Separate Debit / Credit columns</MenuItem>
                   </TextField>
-                </>
-              ) : (
-                <>
-                  <ColumnPicker label="Debit column" value={mapping.debit} headers={headers} usedBy={usedColumns} onChange={(v) => updateMapping("debit", v)} optional />
-                  <ColumnPicker label="Credit column" value={mapping.credit} headers={headers} usedBy={usedColumns} onChange={(v) => updateMapping("credit", v)} optional />
-                </>
-              )}
-            </Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-              {amountMode === "single"
-                ? "One Amount column is used for signed amounts (negative debit, positive credit) or a separate transaction type column."
-                : "Use this layout only when the CSV has two separate columns: one for Debit and one for Credit."}
-              {" "}Dates already formatted YYYY-MM-DD are detected automatically.
-            </Typography>
-            <Alert severity="info" sx={{ mt: 2 }}>
-              Confirm that debit and credit directions are correct before importing. Refunds,
-              transfers and credit-card payments may require review.
-            </Alert>
+                </Grid>
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <TextField select label="Date format (only for non-YYYY-MM-DD dates)"
+                    size="small" fullWidth value={dateOrder}
+                    onChange={(event) => { setDateOrder(event.target.value); setCategoryEdits({}); }}>
+                    <MenuItem value="MDY">Month / Day / Year</MenuItem>
+                    <MenuItem value="DMY">Day / Month / Year</MenuItem>
+                  </TextField>
+                </Grid>
+                {amountMode === "single" ? (
+                  <>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <ColumnPicker label="Amount column" value={mapping.amount} headers={headers}
+                        usedBy={usedColumns} onChange={(value) => updateMapping("amount", value)} optional />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <ColumnPicker label="Type column (optional)" value={mapping.type} headers={headers}
+                        usedBy={usedColumns} onChange={(value) => updateMapping("type", value)} optional />
+                    </Grid>
+                    <Grid size={{ xs: 12 }}>
+                      <TextField select fullWidth size="small"
+                        label="Positive amounts without a recognized type mean"
+                        value={positiveMeans}
+                        onChange={(event) => { setPositiveMeans(event.target.value); setCategoryEdits({}); }}>
+                        <MenuItem value="expense">Expense (card purchases)</MenuItem>
+                        <MenuItem value="income">Income (deposits)</MenuItem>
+                      </TextField>
+                    </Grid>
+                  </>
+                ) : (
+                  <>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <ColumnPicker label="Debit column" value={mapping.debit} headers={headers}
+                        usedBy={usedColumns} onChange={(value) => updateMapping("debit", value)} optional />
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 6 }}>
+                      <ColumnPicker label="Credit column" value={mapping.credit} headers={headers}
+                        usedBy={usedColumns} onChange={(value) => updateMapping("credit", value)} optional />
+                    </Grid>
+                  </>
+                )}
+              </Grid>
+
+              <Alert severity="info" icon={<InfoOutlined />}
+                sx={{ mt: 2.5, borderRadius: "12px" }}>
+                {amountMode === "single"
+                  ? "For signed chequing transactions, negative amounts are expenses and positive amounts use the selected fallback when no recognized type is available."
+                  : "Select separate Debit and Credit columns only when your CSV contains both."}
+                {" "}Check refunds, transfers, and credit-card payments carefully before importing.
+                ISO dates (YYYY-MM-DD) are detected automatically.
+              </Alert>
+            </CardContent>
           </Card>
 
           {preview.errors.length > 0 && (
-            <Alert severity="error" sx={{ mb: 2 }}>
-              Import blocked: {preview.errors.length} problem(s). Fix the mapping or file first.
+            <Alert severity="error" sx={{ mb: 3, borderRadius: 3 }}>
+              <Typography fontWeight={700}>
+                Import blocked: {preview.errors.length} problem(s)
+              </Typography>
+              Fix the mapping or file first. No partial imports are allowed.
               <Box component="ul" sx={{ mb: 0, pl: 3 }}>
-                {preview.errors.slice(0, 5).map((message, i) => <li key={i}>{message}</li>)}
+                {preview.errors.slice(0, 5).map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
               </Box>
-              {preview.errors.length > 5 && <Typography variant="body2">More errors not shown.</Typography>}
+              {preview.errors.length > 5 && (
+                <Typography variant="body2">More errors not shown.</Typography>
+              )}
             </Alert>
           )}
 
-          <Card sx={{ p: 2 }}>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={2}
-              sx={{ mb: 2, justifyContent: "space-between", alignItems: { xs: "stretch", sm: "center" } }}>
-              <Typography variant="h6">Preview ({preview.transactions.length} of {rows.length} rows)</Typography>
-              <Button variant="contained" disabled={!readyToImport} onClick={handleImport}>
-                {importing ? "Importing..." : "Import All"}
-              </Button>
-            </Stack>
-            <TableContainer sx={{ maxHeight: 480 }}>
-              <Table size="small" stickyHeader>
-                <TableHead><TableRow>
-                  <TableCell>Date</TableCell><TableCell>Description</TableCell><TableCell>Type</TableCell>
-                  <TableCell>Category</TableCell><TableCell align="right">Amount</TableCell>
-                </TableRow></TableHead>
-                <TableBody>
-                  {preview.transactions.map((transaction, index) => (
-                    <TableRow key={index}>
-                      <TableCell>{transaction.date}</TableCell>
-                      <TableCell>{transaction.description}</TableCell>
-                      <TableCell><Chip size="small" label={transaction.type}
-                        color={transaction.type === "income" ? "success" : "error"} /></TableCell>
-                      <TableCell>
-                        <TextField select size="small" value={transaction.category}
-                          onChange={(event) => setCategoryEdits((old) => ({ ...old, [index]: event.target.value }))}
-                          sx={{ minWidth: 145 }}>
-                          {categories.map((category) => <MenuItem key={category} value={category}>{category}</MenuItem>)}
-                        </TextField>
-                      </TableCell>
-                      <TableCell align="right">{money(transaction.amount)}</TableCell>
+          <Grid container spacing={2.5} sx={{ mb: 3 }}>
+            {[
+              { label: "Valid rows", value: `${preview.transactions.length} / ${rows.length}`,
+                icon: FactCheckRounded, color: "#82A8FF" },
+              { label: "Income in preview", value: money(previewIncome),
+                icon: ArrowDownwardRounded, color: "#34D399" },
+              { label: "Expenses in preview", value: money(previewExpenses),
+                icon: ArrowUpwardRounded, color: "#FB7185" },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Grid key={item.label} size={{ xs: 12, sm: 6, lg: 4 }}>
+                  <Card sx={{ height: "100%", borderRadius: "18px" }}>
+                    <CardContent sx={{ p: 2.5, "&:last-child": { pb: 2.5 } }}>
+                      <Stack direction="row" sx={{
+                        justifyContent: "space-between", alignItems: "center", gap: 1,
+                      }}>
+                        <Typography color="text.secondary" fontSize={12}>
+                          {item.label}
+                        </Typography>
+                        <Icon sx={{ color: item.color }} fontSize="small" />
+                      </Stack>
+                      <Typography sx={{ fontSize: 24, fontWeight: 800, mt: 1.5 }}>
+                        {item.value}
+                      </Typography>
+                    </CardContent>
+                  </Card>
+                </Grid>
+              );
+            })}
+          </Grid>
+
+          <Card sx={{ borderRadius: "20px", overflow: "hidden" }}>
+            <CardContent sx={{ p: { xs: 2, md: 3 }, "&:last-child": { pb: 3 } }}>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}
+                sx={{ mb: 2.5, justifyContent: "space-between",
+                  alignItems: { xs: "stretch", sm: "center" } }}>
+                <Box>
+                  <Typography fontWeight={750} fontSize={17}>
+                    Transaction preview
+                  </Typography>
+                  <Typography color="text.secondary" fontSize={12}>
+                    Preview ({preview.transactions.length} of {rows.length} rows)
+                    {" "}• Review categories and debit/credit directions
+                  </Typography>
+                </Box>
+                <Button variant="contained" disabled={!readyToImport} onClick={handleImport}
+                  startIcon={importing ? <CircularProgress size={16} color="inherit" /> : <CheckCircleRounded />}
+                  sx={{ borderRadius: "12px", fontWeight: 700, px: 3 }}>
+                  {importing ? "Importing..." : "Import All"}
+                </Button>
+              </Stack>
+
+              <Divider sx={{ mb: 2 }} />
+
+              {preview.errors.length === 0 && (
+                <LinearProgress variant="determinate"
+                  value={rows.length > 0 ? (preview.transactions.length / rows.length) * 100 : 0}
+                  color="success"
+                  sx={{ height: 5, borderRadius: 3, mb: 2 }}
+                />
+              )}
+
+              <TableContainer sx={{ maxHeight: 480, overflowX: "auto" }}>
+                <Table size="small" stickyHeader sx={{ minWidth: 730 }}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Date</TableCell>
+                      <TableCell>Description</TableCell>
+                      <TableCell>Type</TableCell>
+                      <TableCell>Category</TableCell>
+                      <TableCell align="right">Amount</TableCell>
                     </TableRow>
-                  ))}
-                  {preview.transactions.length === 0 && <TableRow><TableCell colSpan={5} align="center">No valid rows to preview</TableCell></TableRow>}
-                </TableBody>
-              </Table>
-            </TableContainer>
+                  </TableHead>
+                  <TableBody>
+                    {preview.transactions.map((transaction, index) => (
+                      <TableRow key={index} hover sx={{ "& td": { py: 1.5 } }}>
+                        <TableCell sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
+                          {transaction.date}
+                        </TableCell>
+                        <TableCell>
+                          <Stack direction="row" spacing={1.2} sx={{ alignItems: "center" }}>
+                            <Avatar variant="rounded" sx={{
+                              width: 32, height: 32, borderRadius: "10px",
+                              bgcolor: transaction.type === "income"
+                                ? "rgba(52,211,153,0.12)" : "rgba(251,113,133,0.12)",
+                              color: transaction.type === "income" ? "#34D399" : "#FB7185",
+                            }}>
+                              {transaction.type === "income"
+                                ? <ArrowDownwardRounded fontSize="small" />
+                                : <ArrowUpwardRounded fontSize="small" />}
+                            </Avatar>
+                            <Typography fontSize={13} fontWeight={600}>
+                              {transaction.description}
+                            </Typography>
+                          </Stack>
+                        </TableCell>
+                        <TableCell>
+                          <Chip size="small" label={transaction.type}
+                            variant="outlined" color={transaction.type === "income" ? "success" : "error"}
+                            sx={{ textTransform: "capitalize", borderRadius: "8px" }} />
+                        </TableCell>
+                        <TableCell>
+                          <TextField select size="small" value={transaction.category}
+                            aria-label={`Category for ${transaction.description}`}
+                            onChange={(event) => setCategoryEdits((old) => ({
+                              ...old, [index]: event.target.value,
+                            }))}
+                            sx={{ minWidth: 145 }}>
+                            {categories.map((category) => (
+                              <MenuItem key={category} value={category}>{category}</MenuItem>
+                            ))}
+                          </TextField>
+                        </TableCell>
+                        <TableCell align="right" sx={{
+                          whiteSpace: "nowrap", fontWeight: 700,
+                          color: transaction.type === "income" ? "success.main" : "error.main",
+                        }}>
+                          {transaction.type === "income" ? "+" : "-"}{money(transaction.amount)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {preview.transactions.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} align="center" sx={{ py: 5 }}>
+                          No valid rows to preview
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </CardContent>
           </Card>
         </>
       )}

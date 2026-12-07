@@ -1,15 +1,12 @@
 
-import {
-  useMemo,
-  useState,
-} from "react";
-
+import { useMemo, useState } from "react";
 import {
   ThemeProvider,
   createTheme,
   CssBaseline,
   useMediaQuery,
 } from "@mui/material";
+
 import { ThemeModeContext } from "./themeModeStore";
 
 const STORAGE_KEY = "spendwise-theme";
@@ -33,7 +30,9 @@ export function ThemeModeProvider({ children }) {
 
   const resolvedMode =
     mode === "system"
-      ? systemPrefersDark ? "dark" : "light"
+      ? systemPrefersDark
+        ? "dark"
+        : "light"
       : mode;
 
   const changeMode = (newMode) => {
@@ -46,72 +45,178 @@ export function ThemeModeProvider({ children }) {
     try {
       localStorage.setItem(STORAGE_KEY, newMode);
     } catch {
-      // Continue even if browser storage is unavailable.
+      // Continue without browser storage.
     }
   };
 
-  const theme = useMemo(
-    () =>
-      createTheme({
-        palette: {
-          mode: resolvedMode,
-          primary: {
-            main:
-              resolvedMode === "dark"
-                ? "#82aaff"
-                : "#2563eb",
-          },
-          background: {
-            default:
-              resolvedMode === "dark"
-                ? "#0f172a"
-                : "#f5f7fb",
-            paper:
-              resolvedMode === "dark"
-                ? "#1e293b"
-                : "#ffffff",
-          },
-          success: {
-            main: "#16a34a",
+  const theme = useMemo(() => {
+    const dark = resolvedMode === "dark";
+
+    const border = dark ? "#28364D" : "#E5EAF2";
+
+    return createTheme({
+      palette: {
+        mode: resolvedMode,
+
+        primary: {
+          main: dark ? "#82A8FF" : "#4263EB",
+        },
+
+        secondary: {
+          main: "#8B5CF6",
+        },
+
+        success: {
+          main: dark ? "#34D399" : "#059669",
+        },
+
+        error: {
+          main: dark ? "#FB7185" : "#E11D48",
+        },
+
+        warning: {
+          main: dark ? "#FBBF24" : "#D97706",
+        },
+
+        background: {
+          default: dark ? "#0B1120" : "#F6F8FC",
+          paper: dark ? "#151F31" : "#FFFFFF",
+        },
+
+        text: {
+          primary: dark ? "#F1F5FC" : "#172033",
+          secondary: dark ? "#9CAEC8" : "#64748B",
+        },
+
+        divider: border,
+      },
+
+      shape: {
+        borderRadius: 14,
+      },
+
+      typography: {
+        fontFamily:
+          '"Inter", "Segoe UI", Arial, sans-serif',
+
+        h4: {
+          fontWeight: 800,
+          letterSpacing: "-0.8px",
+        },
+
+        h5: {
+          fontWeight: 750,
+          letterSpacing: "-0.5px",
+        },
+
+        h6: {
+          fontWeight: 700,
+          letterSpacing: "-0.3px",
+        },
+
+        button: {
+          fontWeight: 650,
+          textTransform: "none",
+          letterSpacing: 0,
+        },
+      },
+
+      components: {
+        MuiCssBaseline: {
+          styleOverrides: {
+            body: {
+              backgroundColor: dark
+                ? "#0B1120"
+                : "#F6F8FC",
+              WebkitFontSmoothing: "antialiased",
+            },
           },
         },
 
-        shape: {
-          borderRadius: 12,
+        MuiCard: {
+          styleOverrides: {
+            root: {
+              backgroundImage: "none",
+              border: `1px solid ${border}`,
+              borderRadius: 20,
+              boxShadow: dark
+                ? "0 8px 32px rgba(0,0,0,0.12)"
+                : "0 8px 30px rgba(25,38,75,0.035)",
+            },
+          },
         },
 
-        typography: {
-          fontFamily: "Arial, sans-serif",
+        MuiPaper: {
+          styleOverrides: {
+            root: {
+              backgroundImage: "none",
+            },
+          },
         },
 
-        components: {
-          MuiCard: {
-            styleOverrides: {
-              root: {
-                backgroundImage: "none",
-                boxShadow:
-                  resolvedMode === "dark"
-                    ? "0 2px 12px rgba(0,0,0,0.15)"
-                    : "0 2px 8px rgba(15,23,42,0.05)",
-                border:
-                  resolvedMode === "dark"
-                    ? "1px solid #334155"
-                    : "1px solid #e5e7eb",
+        MuiButton: {
+          styleOverrides: {
+            root: {
+              borderRadius: 11,
+              padding: "9px 17px",
+              boxShadow: "none",
+              "&:hover": {
+                boxShadow: "none",
               },
             },
           },
+        },
 
-          MuiAppBar: {
-            styleOverrides: {
-              root: {
-                backgroundImage: "none",
-              },
+        MuiTextField: {
+          defaultProps: {
+            size: "small",
+          },
+        },
+
+        MuiOutlinedInput: {
+          styleOverrides: {
+            root: {
+              borderRadius: 11,
             },
           },
         },
-      }),
-    [resolvedMode]
-  );
+
+        MuiChip: {
+          styleOverrides: {
+            root: {
+              fontWeight: 600,
+            },
+          },
+        },
+
+        MuiTableHead: {
+          styleOverrides: {
+            root: {
+              backgroundColor: dark
+                ? "#1C2A40"
+                : "#F8FAFD",
+            },
+          },
+        },
+
+        MuiTableCell: {
+          styleOverrides: {
+            root: {
+              borderColor: border,
+            },
+          },
+        },
+
+        MuiAppBar: {
+          styleOverrides: {
+            root: {
+              backgroundImage: "none",
+            },
+          },
+        },
+      },
+    });
+  }, [resolvedMode]);
 
   const contextValue = useMemo(
     () => ({
@@ -131,5 +236,3 @@ export function ThemeModeProvider({ children }) {
     </ThemeModeContext.Provider>
   );
 }
-
-

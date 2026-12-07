@@ -59,7 +59,7 @@ function normalizedHeader(value) {
         .replace(/^\uFEFF/, "")
         .trim()
         .toLowerCase()
-        .replace(/[\_-]+/g, " ")
+        .replace(/[_-]+/g, " ")
         .replace(/\s+/g, " ");
 }
 function guessColumn(headers, field) {
